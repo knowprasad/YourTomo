@@ -45,11 +45,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: prsdx/github-pet@v1
+      - uses: knowprasad/YourTomo@v1.3.0
         with:
           username: your-username        # change me
           timezone-offset-minutes: "330" # your UTC offset in minutes
 ```
+
+If you installed from an older guide, replace `uses: prsdx/github-pet@v1`
+with `uses: knowprasad/YourTomo@v1.3.0`. GitHub Actions does not follow
+repository redirects for action references.
 
 **2.** Embed the cat in your `README.md`:
 
