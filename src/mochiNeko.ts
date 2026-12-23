@@ -18,8 +18,10 @@ const WORN = (inner: string) => `<g transform="translate(${n(CX)} ${n(CY)}) scal
 
 // Smooth continuous closed polar path: Mochi superellipse (p=2.25) + two soft rounded cat ears.
 // Ears peak around -126° (upper-left) and -54° (upper-right), leaving the top crown smooth for hats.
-function earBump(theta: number): number {
-    const ears = [(-126 * Math.PI) / 180, (-54 * Math.PI) / 180];
+function earBump(theta: number, includeRightEar = true): number {
+    const ears = includeRightEar
+        ? [(-126 * Math.PI) / 180, (-54 * Math.PI) / 180]
+        : [(-126 * Math.PI) / 180];
     let boost = 0;
     for (const center of ears) {
         let d = Math.abs(theta - center);
@@ -35,36 +37,68 @@ function earBump(theta: number): number {
     return boost;
 }
 
-export function nekoBodyPath(cx = CX, cy = CY): string {
+export function nekoBodyPath(cx = CX, cy = CY, includeRightEar = true): string {
     const steps = 128;
     const pts: string[] = [];
     for (let i = 0; i < steps; i++) {
         const t = (i / steps) * 2 * Math.PI - Math.PI; // -pi..pi
         const baseR = Math.pow(Math.pow(Math.abs(Math.cos(t)), 2.25) + Math.pow(Math.abs(Math.sin(t)), 2.25), -1 / 2.25) * R;
-        const r = baseR + earBump(t);
+        const r = baseR + earBump(t, includeRightEar);
         pts.push(`${n(cx + Math.cos(t) * r)} ${n(cy + Math.sin(t) * r)}`);
     }
     return `M${pts.join("L")}Z`;
 }
 
+// Smooth inner ear blush triangle tucked inside one cat ear (side: -1 left, 1 right)
+export function nekoInnerEar(skin: string, side: -1 | 1): string {
+    const fill = mix(skin, BLUSH, 0.68);
+    const tipX = CX + side * 38.5;
+    const tipY = CY - 55.5;
+    const outerX = CX + side * 43;
+    const outerY = CY - 39.5;
+    const innerX = CX + side * 24.5;
+    const innerY = CY - 45.5;
+    const ctrlOutX = CX + side * 44;
+    const ctrlOutY = CY - 50;
+    const ctrlInX = CX + side * 30;
+    const ctrlInY = CY - 54.5;
+    return `<g filter="url(#blushBlur)"><path d="M${n(tipX)} ${n(tipY)}Q${n(ctrlOutX)} ${n(ctrlOutY)} ${n(outerX)} ${n(outerY)}Q${n(CX + side * 34)} ${n(CY - 38)} ${n(innerX)} ${n(innerY)}Q${n(ctrlInX)} ${n(ctrlInY)} ${n(tipX)} ${n(tipY)}Z" fill="${fill}" fill-opacity=".72"/></g>`;
+}
+
 // Smooth inner ear blush triangles tucked inside the left & right cat ears
 export function nekoInnerEars(skin: string): string {
-    const fill = mix(skin, BLUSH, 0.68);
-    // Left ear points up-left around (CX - 39, CY - 58); right is mirrored
-    const makeEar = (side: -1 | 1) => {
-        const tipX = CX + side * 38.5;
-        const tipY = CY - 55.5;
-        const outerX = CX + side * 43;
-        const outerY = CY - 39.5;
-        const innerX = CX + side * 24.5;
-        const innerY = CY - 45.5;
-        const ctrlOutX = CX + side * 44;
-        const ctrlOutY = CY - 50;
-        const ctrlInX = CX + side * 30;
-        const ctrlInY = CY - 54.5;
-        return `<path d="M${n(tipX)} ${n(tipY)}Q${n(ctrlOutX)} ${n(ctrlOutY)} ${n(outerX)} ${n(outerY)}Q${n(CX + side * 34)} ${n(CY - 38)} ${n(innerX)} ${n(innerY)}Q${n(ctrlInX)} ${n(ctrlInY)} ${n(tipX)} ${n(tipY)}Z" fill="${fill}" fill-opacity=".72"/>`;
-    };
-    return `<g filter="url(#blushBlur)">${makeEar(-1)}${makeEar(1)}</g>`;
+    return nekoInnerEar(skin, -1) + nekoInnerEar(skin, 1);
+}
+
+// Independent right cat ear for gentle ear-twitch animation (seamlessly shares userSpaceOnUse #skin)
+export function nekoTwitchEar(skin: string): string {
+    // Matches the exact -54° earBump outer curve, anchored smoothly 8px inside the head crown
+    const d =
+        `M${n(CX + 16)} ${n(CY - 44)}` +
+        `C${n(CX + 26)} ${n(CY - 55)} ${n(CX + 35)} ${n(CY - 65)} ${n(CX + 42)} ${n(CY - 60.5)}` +
+        `C${n(CX + 49)} ${n(CY - 56)} ${n(CX + 51)} ${n(CY - 40)} ${n(CX + 47)} ${n(CY - 27)}` +
+        `Q${n(CX + 32)} ${n(CY - 31)} ${n(CX + 16)} ${n(CY - 44)}Z`;
+    const highlight =
+        `<path d="M${n(CX + 34)} ${n(CY - 59)}Q${n(CX + 44)} ${n(CY - 58)} ${n(CX + 46.5)} ${n(CY - 41)}" fill="none" stroke="#fff3d6" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/>`;
+    return (
+        `<g class="ear-twitch" style="transform-origin:${n(CX + 31)}px ${n(CY - 38)}px">` +
+        `<path d="${d}" fill="url(#skin)"/>` +
+        highlight +
+        nekoInnerEar(skin, 1) +
+        `</g>`
+    );
+}
+
+// Tiny subtle forehead fluff tuft shown when bareheaded (no head hat)
+export function nekoForeheadTuft(skin: string): string {
+    const col = mix(shade(skin, 0.28), "#fff8ee", 0.3);
+    const y0 = CY - R + 2;
+    return (
+        `<g fill="none" stroke="${col}" stroke-opacity=".75" stroke-width="2.2" stroke-linecap="round">` +
+        `<path d="M${n(CX - 3.5)} ${n(y0 + 2)}Q${n(CX - 1)} ${n(y0 - 5.5)} ${n(CX + 3)} ${n(y0 - 3.5)}"/>` +
+        `<path d="M${n(CX + 1.5)} ${n(y0 + 3)}Q${n(CX + 4.5)} ${n(y0 - 3)} ${n(CX + 7.5)} ${n(y0 - 0.5)}"/>` +
+        `</g>`
+    );
 }
 
 // Animated curved cat tail drawn BEHIND the body
@@ -125,6 +159,14 @@ export function nekoFace(
     for (const side of [-1, 1] as const) {
         const ex = CX + side * spread;
         const y = ey + (side > 0 ? 0.45 * K : 0);
+        if (petted && mood !== "napping") {
+            // Blissful happy-arc crescent eyes (◠ ◠) when a visitor recently petted Neko!
+            const arcHalf = Math.max(7.2, w * 0.42);
+            eyesOut.push(
+                `<path class="bliss-eye" d="M${n(ex - arcHalf)} ${n(y + 2.4)}Q${n(ex)} ${n(y - 7.4)} ${n(ex + arcHalf)} ${n(y + 2.4)}" fill="none" stroke="${EYE}" stroke-width="3.6" stroke-linecap="round"/>`,
+            );
+            continue;
+        }
         const bottom = y + h / 2 - happy * h * 0.5;
         const show = Math.max(1.5 * K, h - happy * h * 0.5 - (1 - Math.min(open, 1)) * h * 0.92);
         const id = `lid${side + 1}`;
@@ -160,9 +202,10 @@ export function nekoFace(
         `<path d="M${n(CX + 35)} ${n(CY + 11)}Q${n(CX + 45)} ${n(CY + 12)} ${n(CX + 52)} ${n(CY + 15.5)}"/>` +
         `</g>`;
 
-    // Tiny rounded inverted-triangle nose + mood-reactive cat mouth
+    // Tiny soft plush pink cat nose (warm berry on pink thrilled mood so it stays crisp) + mood-reactive mouth
     const ny = CY + 6.5;
-    const nose = `<path d="M${n(CX - 2.8)} ${n(ny - 1.2)}Q${n(CX)} ${n(ny - 2.2)} ${n(CX + 2.8)} ${n(ny - 1.2)}Q${n(CX + 1.4)} ${n(ny + 1.8)} ${n(CX)} ${n(ny + 2)}Q${n(CX - 1.4)} ${n(ny + 1.8)} ${n(CX - 2.8)} ${n(ny - 1.2)}Z" fill="${EYE}" fill-opacity=".88"/>`;
+    const noseColor = mood === "thrilled" ? "#c96b85" : BLUSH_DEEP;
+    const nose = `<path d="M${n(CX - 3.0)} ${n(ny - 1.2)}Q${n(CX)} ${n(ny - 2.3)} ${n(CX + 3.0)} ${n(ny - 1.2)}Q${n(CX + 1.5)} ${n(ny + 1.9)} ${n(CX)} ${n(ny + 2.1)}Q${n(CX - 1.5)} ${n(ny + 1.9)} ${n(CX - 3.0)} ${n(ny - 1.2)}Z" fill="${noseColor}"/>`;
     let mouth = "";
     if (mood === "napping") {
         mouth = `<path d="M${n(CX - 3.5)} ${n(ny + 4.8)}Q${n(CX)} ${n(ny + 6.6)} ${n(CX + 3.5)} ${n(ny + 4.8)}" fill="none" stroke="${EYE}" stroke-opacity=".65" stroke-width="1.9" stroke-linecap="round"/>`;
@@ -272,16 +315,24 @@ export function accHat(which: NekoHeadItem): string {
         );
     }
     if (which === "nightcap") {
-        const y0 = R * 0.65, hw = R * 0.76;
+        const y0 = R * 0.64, hw = R * 0.76, bandH = 2.0 * u;
         const capVals = [
             -hw, y0 + 1.1 * u, -hw * 0.82, R + 2.6 * u, -R * 0.06, R + 4.4 * u, R * 0.58, R + 4.0 * u,
             R * 1.22, R + 3.4 * u, R + 2.9 * u, R * 1.05, R + 2.4 * u, R * 0.24,
             R + 0.9 * u, R * 0.82, hw + 0.4 * u, R + 0.45 * u, hw, y0 + 1.1 * u,
         ].map(n);
         const cap = `M${capVals[0]} ${capVals[1]}C${capVals[2]} ${capVals[3]} ${capVals[4]} ${capVals[5]} ${capVals[6]} ${capVals[7]}C${capVals[8]} ${capVals[9]} ${capVals[10]} ${capVals[11]} ${capVals[12]} ${capVals[13]}C${capVals[14]} ${capVals[15]} ${capVals[16]} ${capVals[17]} ${capVals[18]} ${capVals[19]}Z`;
+        // Softly curved brow-hugging cuff (arches gently upward in Y-flipped WORN space)
+        const cw = hw + 0.35 * u;
+        const cuffD =
+            `M${n(-cw)} ${n(y0 + 0.1 * u)}` +
+            `Q0 ${n(y0 + 1.25 * u)} ${n(cw)} ${n(y0 + 0.1 * u)}` +
+            `Q${n(cw + 0.55 * u)} ${n(y0 + bandH * 0.5)} ${n(cw)} ${n(y0 + bandH + 0.1 * u)}` +
+            `Q0 ${n(y0 + bandH + 1.25 * u)} ${n(-cw)} ${n(y0 + bandH + 0.1 * u)}` +
+            `Q${n(-cw - 0.55 * u)} ${n(y0 + bandH * 0.5)} ${n(-cw)} ${n(y0 + 0.1 * u)}Z`;
         return WORN(
             fill(cap, LAVENDER) +
-                `<rect x="${n(-hw - 0.25 * u)}" y="${n(y0)}" width="${n((hw + 0.25 * u) * 2)}" height="${n(2.0 * u)}" rx="${n(1.0 * u)}" fill="${PAPER}"/>` +
+                fill(cuffD, PAPER) +
                 dot(R + 2.4 * u, R * 0.24 - 0.85 * u, 1.55 * u, LAVENDER_DEEP),
         );
     }

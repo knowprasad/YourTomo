@@ -4,7 +4,7 @@ import { readMochiMood, buildMochiHeroSvg, mochiSays } from "../src/mochiHeroRen
 import { buildIsoSvg } from "../src/isoRender.ts";
 import { langsChart } from "../src/charts.ts";
 import { buildSvg, PALETTES } from "../src/render.ts";
-import { MOCHI_THEMES, paintColor } from "../src/mochiTheme.ts";
+import { MOCHI_THEMES, BLUSH_DEEP, paintColor } from "../src/mochiTheme.ts";
 
 // Helper to build a synthetic 60-day calendar ending on endIso
 function makeCalendar(endIso, countsByDaysAgo, baseCount = 3) {
@@ -62,7 +62,7 @@ test("readMochiMood classifies all 5 moods from self-relative calendar baseline"
     makeCalendar("2026-04-15", { 0: 0, 1: 0, 2: 4 }),
   );
   assert.equal(daydreaming.mood, "daydreaming");
-  assert.equal(mochiSays(daydreaming), "quiet. nice.");
+  assert.equal(mochiSays(daydreaming), "loafing... nice.");
 
   // Varied baseline: 10 low days (1), 40 normal days (5), 10 big days (20) -> median=5, p90=20
   const varied = {};
@@ -74,21 +74,21 @@ test("readMochiMood classifies all 5 moods from self-relative calendar baseline"
     makeCalendar("2026-04-15", { ...varied, 0: 1 }, 5),
   );
   assert.equal(curious.mood, "curious");
-  assert.match(mochiSays(curious) ?? "", /ooh\. 1 today\./);
+  assert.match(mochiSays(curious) ?? "", /mrrp\? 1 today\./);
 
   // Today has 5 (>= median 5, < p90 20) -> focused
   const focused = readMochiMood(
     makeCalendar("2026-04-15", { ...varied, 0: 5 }, 5),
   );
   assert.equal(focused.mood, "focused");
-  assert.match(mochiSays(focused) ?? "", /5 today\. shh\./);
+  assert.match(mochiSays(focused) ?? "", /5 today\. \*purr\*/);
 
   // Today has 25 (>= p90 20) -> thrilled
   const thrilled = readMochiMood(
     makeCalendar("2026-04-15", { ...varied, 0: 25 }, 5),
   );
   assert.equal(thrilled.mood, "thrilled");
-  assert.match(mochiSays(thrilled) ?? "", /25 today! wow wow\./);
+  assert.match(mochiSays(thrilled) ?? "", /25 today! zoomies!/);
 });
 
 test("readMochiMood triggers seasonal & weekly-kind accessories", () => {
@@ -165,7 +165,44 @@ test("buildMochiHeroSvg renders all accessories and visitor overrides cleanly", 
   });
   assertValidSvg(withPetAndYarn, "all-props");
   assert.ok(withPetAndYarn.includes('class="pheart ph0"'));
+  assert.ok(withPetAndYarn.includes('class="bliss-eye"'), "petted Neko should show happy crescent eyes");
+  assert.ok(withPetAndYarn.includes(`fill="${BLUSH_DEEP}"`), "Neko should have a soft plush pink nose");
+  assert.ok(withPetAndYarn.includes('class="ear-twitch"'), "awake bareheaded Neko should have ear-twitch animation");
   assert.ok(withPetAndYarn.includes('clipPath id="neck"'));
+});
+
+test("buildMochiHeroSvg renders IST time-of-day ambient cues (night sky, golden hour, morning matcha)", () => {
+  const cal = makeCalendar("2026-04-15", { 0: 5 }, 5);
+  const state = readMochiMood(cal, { reviews: 0, repos: 0 });
+  assert.deepEqual(MOCHI_THEMES.light.grain, [0.32, 0.22]);
+  assert.equal(MOCHI_THEMES.light.sheet, 0.42);
+
+  // 23:30 IST = 18:00 UTC -> night stars & crescent moon
+  const nightSvg = buildMochiHeroSvg(state, "dark", {
+    name: "Shubham Prasad",
+    tzOffsetMinutes: 330,
+    now: new Date("2026-04-15T18:00:00Z"),
+  });
+  assertValidSvg(nightSvg, "ambient:night");
+  assert.ok(nightSvg.includes('class="night-sky"'));
+
+  // 18:00 IST = 12:30 UTC -> golden hour apricot wash
+  const goldenSvg = buildMochiHeroSvg(state, "light", {
+    name: "Shubham Prasad",
+    tzOffsetMinutes: 330,
+    now: new Date("2026-04-15T12:30:00Z"),
+  });
+  assertValidSvg(goldenSvg, "ambient:golden");
+  assert.ok(!goldenSvg.includes('class="night-sky"'));
+
+  // 08:00 IST = 02:30 UTC -> auto morning steaming matcha mug
+  const morningSvg = buildMochiHeroSvg(state, "light", {
+    name: "Shubham Prasad",
+    tzOffsetMinutes: 330,
+    now: new Date("2026-04-15T02:30:00Z"),
+  });
+  assertValidSvg(morningSvg, "ambient:morning");
+  assert.ok(morningSvg.includes('class="prop-cup"'));
 });
 
 test("buildMochiHeroSvg safely escapes XML/XSS payloads in name, role, fields, and bubble", () => {
@@ -194,16 +231,28 @@ test("buildIsoSvg supports mochi theme in light and dark while preserving primer
   assert.ok(primerDark.includes('fill="#0d1117"'));
   assert.ok(!primerDark.includes('rx="14"'));
 
-  const mochiDark = buildIsoSvg("content", "shipped", cal, "dark", true, "mochi");
+  const mochiDark = buildIsoSvg("grumpy", "neko is grumpy - bowl empty", cal, "dark", true, "mochi", {
+    mood: "curious",
+    total: 781,
+    streak: 5,
+  });
   assertValidSvg(mochiDark, "iso:mochi:dark");
   assert.ok(mochiDark.includes(`fill="${MOCHI_THEMES.dark.bg}"`));
   assert.ok(mochiDark.includes('rx="14"'));
   assert.ok(mochiDark.includes(MOCHI_THEMES.dark.muted));
+  assert.ok(mochiDark.includes('class="mochi-iso-cat"'), "mochi isocat should render mini smooth vector Mochi-Neko");
+  assert.ok(mochiDark.includes("neko's year in commits · 781 contributions · 5-day streak · refreshed every 6h · YourTomo"));
+  assert.ok(!mochiDark.includes("grumpy"), "mochi isocat must not contradict hero mood with pixel grumpy caption");
+  assert.equal((mochiDark.match(/every 6h/g) ?? []).length, 1, "footer must not duplicate 'every 6h'");
 
-  const mochiLight = buildIsoSvg("content", "shipped", cal, "light", true, "mochi");
+  const mochiLight = buildIsoSvg("content", "shipped", cal, "light", true, "mochi", {
+    mood: "focused",
+    total: 781,
+  });
   assertValidSvg(mochiLight, "iso:mochi:light");
   assert.ok(mochiLight.includes(`fill="${MOCHI_THEMES.light.bg}"`));
   assert.ok(mochiLight.includes('rx="14"'));
+  assert.ok(mochiLight.includes('class="mochi-iso-cat"'));
   assert.ok(mochiLight.includes(paintColor("#8f7dff")));
 });
 

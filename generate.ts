@@ -165,6 +165,19 @@ async function main(): Promise<void> {
     const rawTheme = (process.env.PET_THEME || "primer").trim().toLowerCase();
     const chartTheme: IsoThemeName & ChartThemeName = rawTheme === "mochi" ? "mochi" : "primer";
 
+    const tzRaw = parseInt(process.env.PET_TZ_OFFSET_MINUTES ?? "0", 10);
+    const tzOffsetMinutes = Number.isFinite(tzRaw) ? tzRaw : 0;
+    const south = (process.env.PET_SOUTH || "").trim().toLowerCase() === "true";
+    const forceMood = parseForceMood(process.env.PET_FORCE_MOOD || "");
+    const forceItems = parseForceItems(process.env.PET_FORCE_ITEMS || "");
+    const needMochiState = petStyle === "mochi" || petStyle === "both" || chartTheme === "mochi";
+    const mochiState = needMochiState
+        ? readMochiMood(calendar, weeklyKinds, { south, forceMood, now, tzOffsetMinutes })
+        : null;
+    const isoMeta = mochiState
+        ? { mood: mochiState.mood, total: calendar ? calendar.total : undefined, streak }
+        : undefined;
+
     mkdirSync(OUT_DIR, { recursive: true });
     const name = process.env.PET_NAME || profile?.name?.split(" ")[0]?.toLowerCase() || "";
     const greeting = greetingFor(now, name);
@@ -173,27 +186,15 @@ async function main(): Promise<void> {
         "pet-light.svg": buildSvg(status.state, status.caption, "light", greeting, CONTACT, ATTRIBUTION, scene),
         "graph.svg": buildGraphSvg(status.state, status.caption, calendar, "dark", ATTRIBUTION),
         "graph-light.svg": buildGraphSvg(status.state, status.caption, calendar, "light", ATTRIBUTION),
-        "isocat.svg": buildIsoSvg(status.state, status.caption, calendar, "dark", ATTRIBUTION, chartTheme),
-        "isocat-light.svg": buildIsoSvg(status.state, status.caption, calendar, "light", ATTRIBUTION, chartTheme),
+        "isocat.svg": buildIsoSvg(status.state, status.caption, calendar, "dark", ATTRIBUTION, chartTheme, isoMeta),
+        "isocat-light.svg": buildIsoSvg(status.state, status.caption, calendar, "light", ATTRIBUTION, chartTheme, isoMeta),
         "langs.svg": langsChart(langs, repos.length, PALETTES.dark, undefined, chartTheme),
         "langs-light.svg": langsChart(langs, repos.length, PALETTES.light, undefined, chartTheme),
         "pet-badge.svg": buildBadgeSvg(status.state, status.caption),
     };
 
-    if (petStyle === "mochi" || petStyle === "both") {
-        const tzRaw = parseInt(process.env.PET_TZ_OFFSET_MINUTES ?? "0", 10);
-        const tzOffsetMinutes = Number.isFinite(tzRaw) ? tzRaw : 0;
-        const south = (process.env.PET_SOUTH || "").trim().toLowerCase() === "true";
-        const forceMood = parseForceMood(process.env.PET_FORCE_MOOD || "");
-        const forceItems = parseForceItems(process.env.PET_FORCE_ITEMS || "");
+    if ((petStyle === "mochi" || petStyle === "both") && mochiState) {
         const visitor = readInteractionOverrides(process.env.PET_INTERACTION_FILE || "", now);
-
-        const mochiState = readMochiMood(calendar, weeklyKinds, {
-            south,
-            forceMood,
-            now,
-            tzOffsetMinutes,
-        });
         const heroOpts = {
             name: (process.env.PET_HERO_NAME || process.env.PET_NAME || profile?.name || USER).trim(),
             role: process.env.PET_HERO_ROLE || "",
@@ -205,6 +206,7 @@ async function main(): Promise<void> {
             visitorProp: visitor.visitorProp,
             bubbleOverride: visitor.bubbleOverride,
             tzOffsetMinutes,
+            now,
         };
         outputs["neko-hero.svg"] = buildMochiHeroSvg(mochiState, "dark", heroOpts);
         outputs["neko-hero-light.svg"] = buildMochiHeroSvg(mochiState, "light", heroOpts);

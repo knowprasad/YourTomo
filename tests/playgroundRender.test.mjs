@@ -75,14 +75,18 @@ test("all 6 playground SVGs are valid XML in both light and dark themes with Moc
     assert.ok(careSvg.includes("cb-grain"));
     assert.ok(careSvg.includes("cb-sheet"));
     assert.ok(careSvg.includes("cb-scrap"));
+    assert.ok(careSvg.includes("wearing:"));
     assert.ok(careSvg.includes("crown"));
+    assert.ok(careSvg.includes("cozy · 5/5"));
+    assert.ok(!careSvg.includes("ACTIVE HAT"));
     assert.ok(careSvg.includes("@alice"));
 
     const shelfSvg = buildStampShelfSvg(state, theme);
     assertValidSvgXml(shelfSvg, 830, 184, `neko-shelf (${theme})`);
     assert.ok(shelfSvg.includes(bgHex));
     assert.ok(shelfSvg.includes("sh-grain"));
-    assert.ok(shelfSvg.includes("open spot")); // 8 filled + 4 open slots
+    assert.ok(shelfSvg.includes("leave a trinket!")); // 8 filled + sleeping Neko in slot 12
+    assert.ok(!shelfSvg.includes("open spot")); // no sterile wireframe text
     assert.ok(shelfSvg.includes("…")); // truncated long handles
 
     const c4Svg = buildConnect4Svg(state, theme);
@@ -99,12 +103,77 @@ test("care bar renders every hat variant cleanly and escapes untrusted handles",
   for (const hat of HAT_CYCLE) {
     const state = createInitialState();
     state.care.activeHat = hat;
+    state.care.hearts = 4;
     state.care.lastCareBy = `x<script>&"test"`;
     const svg = buildCareBarSvg(state, "dark", now);
     assertValidSvgXml(svg, 830, 76, `care hat=${hat}`);
+    assert.ok(svg.includes("happy · 4/5"));
+    assert.ok(hat === "none" ? svg.includes("ears free!") : svg.includes(`wearing:`));
     assert.doesNotMatch(svg, /<script>/i);
     assert.ok(svg.includes("&lt;script&gt;&amp;&quot;"));
   }
+});
+
+test("stamp shelf dynamically switches between 1 cozy plank (<=5 stamps) and 2 planks (6+ stamps)", () => {
+  const baseTime = Date.parse("2026-12-23T12:00:00Z");
+
+  // 1 stamp -> compact 1-plank shelf (830x126) with sleeping Mochi-Neko prompt
+  let oneState = createInitialState();
+  oneState = applyCommand(
+    oneState,
+    parseCommand("stamp: coffee", "hello!"),
+    "knowprasad",
+    "User",
+    new Date(baseTime),
+  ).state;
+
+  for (const theme of ["light", "dark"]) {
+    const svg = buildStampShelfSvg(oneState, theme);
+    assertValidSvgXml(svg, 830, 126, `neko-shelf 1-plank (${theme})`);
+    assert.ok(svg.includes("@knowprasad"));
+    assert.ok(svg.includes("leave a trinket!"));
+    assert.ok(!svg.includes("stroke-dasharray"));
+  }
+
+  // 5 stamps -> still 1 plank (830x126) with sleeping Neko in slot 6
+  let fiveState = oneState;
+  for (let i = 2; i <= 5; i++) {
+    fiveState = applyCommand(
+      fiveState,
+      parseCommand(`stamp: ${STAMP_PROPS[i]}`, `hi ${i}`),
+      `guest${i}`,
+      "User",
+      new Date(baseTime + i * 1000),
+    ).state;
+  }
+  assertValidSvgXml(buildStampShelfSvg(fiveState, "light"), 830, 126, "neko-shelf 5 stamps");
+
+  // 6 stamps -> expands to 2 planks (830x184)
+  const sixState = applyCommand(
+    fiveState,
+    parseCommand("stamp: star", "6th!"),
+    "guest6",
+    "User",
+    new Date(baseTime + 6000),
+  ).state;
+  const sixSvg = buildStampShelfSvg(sixState, "dark");
+  assertValidSvgXml(sixSvg, 830, 184, "neko-shelf 6 stamps");
+  assert.ok(sixSvg.includes("leave a trinket!"));
+
+  // 12 stamps -> full 2-plank shelf with all 12 visitor souvenirs
+  let fullState = sixState;
+  for (let i = 7; i <= 12; i++) {
+    fullState = applyCommand(
+      fullState,
+      parseCommand(`stamp: ${STAMP_PROPS[i % STAMP_PROPS.length]}`, `hi ${i}`),
+      `guest${i}`,
+      "User",
+      new Date(baseTime + i * 1000),
+    ).state;
+  }
+  const fullSvg = buildStampShelfSvg(fullState, "light");
+  assertValidSvgXml(fullSvg, 830, 184, "neko-shelf 12 stamps");
+  assert.ok(!fullSvg.includes("leave a trinket!"));
 });
 
 test("Connect-4 renderer highlights winning cells and handles high multi-digit scores with draws", () => {

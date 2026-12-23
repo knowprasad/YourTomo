@@ -220,12 +220,18 @@ export function buildCareBarSvg(
         ? `last cared for by <tspan font-weight="650" fill="${t.ink}">@${escXml(truncateLabel(care.lastCareBy, 22))}</tspan>${escXml(propCue)}`
         : `click a button below to pet, feed, or dress neko`;
 
-    const hatLabel = care.activeHat === "none" ? "ears free" : care.activeHat;
-    const pillFill = theme === "dark" ? mix(LAVENDER_DEEP, t.surface, 0.72) : mix(LAVENDER, t.surface, 0.45);
-    const pillW = 160;
+    const hatLabel = care.activeHat === "none" ? "ears free!" : care.activeHat;
+    const moodText = care.hearts >= 5 ? "cozy · 5/5" : `happy · ${care.hearts}/5`;
+    const pillFill = theme === "dark" ? mix(LAVENDER_DEEP, t.surface, 0.72) : mix(LAVENDER, t.surface, 0.48);
+    const pillW = 186;
     const pillX = w - 22 - pillW;
 
-    const ariaLabel = `Neko care status: ${care.hearts} of 5 hearts, ${care.pets} pets, ${care.fish} taiyaki, ${care.matcha} matcha, ${care.yarn} yarn, hat ${hatLabel}.`;
+    const hatTextMarkup =
+        care.activeHat === "none"
+            ? `<text x="${pillX + 36}" y="42.5" font-size="13" font-weight="650" fill="${t.ink}">ears free!</text>`
+            : `<text x="${pillX + 36}" y="42.5" font-size="12.5" fill="${t.muted}">wearing: <tspan font-weight="650" fill="${t.ink}">${escXml(hatLabel)}</tspan></text>`;
+
+    const ariaLabel = `Neko care status: ${care.hearts} of 5 hearts, ${care.pets} pets, ${care.fish} taiyaki, ${care.matcha} matcha, ${care.yarn} yarn, ${care.activeHat === "none" ? "ears free" : `wearing ${hatLabel}`}.`;
 
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escXml(ariaLabel)}">`,
@@ -237,19 +243,18 @@ export function buildCareBarSvg(
         cardSurface(t, w, h, p, washes),
         // Hearts gauge
         hearts,
-        `<text x="25" y="55.5" font-size="11.5" fill="${t.muted}" style="font-variant-numeric:tabular-nums">mood · ${care.hearts}/5 hearts</text>`,
+        `<text x="25" y="55.5" font-size="11.5" fill="${t.muted}" style="font-variant-numeric:tabular-nums">${escXml(moodText)}</text>`,
         // Divider
         `<line x1="178" y1="18" x2="178" y2="58" stroke="${t.border}" stroke-width="1"/>`,
         // Counters + last cared by
         statsSvg,
         `<text x="198" y="55.5" font-size="11.5" fill="${t.muted}">${byLine}</text>`,
-        // Active hat paper-scrap pill
+        // Soft wardrobe pill
         `<g filter="url(#${p}scrap)">`,
-        `<rect x="${pillX}" y="17" width="${pillW}" height="42" rx="11" fill="${pillFill}"/>`,
+        `<rect x="${pillX}" y="19" width="${pillW}" height="38" rx="12" fill="${pillFill}"/>`,
         `</g>`,
-        miniHatGlyph(care.activeHat, pillX + 22, 38),
-        `<text x="${pillX + 38}" y="33" font-size="10" font-weight="600" fill="${t.muted}" style="letter-spacing:.05em">ACTIVE HAT</text>`,
-        `<text x="${pillX + 38}" y="49" font-size="13.5" font-weight="650" fill="${t.ink}">${escXml(hatLabel)}</text>`,
+        miniHatGlyph(care.activeHat, pillX + 20, 38),
+        hatTextMarkup,
         cardGrain(w, h, p),
         `</svg>`,
     ].join("");
@@ -399,12 +404,53 @@ function stampSprite(prop: StampProp, theme: MochiThemeName): string {
     );
 }
 
+// Tiny sleeping/peeking smooth Mochi-Neko resting peacefully on an empty shelf end
+function shelfMiniNeko(theme: MochiThemeName, t: MochiTheme): string {
+    const shadowOp = theme === "dark" ? 0.42 : 0.16;
+    const fur = paintColor(LAVENDER);
+    const furTail = shade(fur, -0.1);
+    const furLight = shade(fur, 0.14);
+    const whiskerCol = theme === "dark" ? t.rim : EYE;
+    const whiskerOp = theme === "dark" ? ".46" : ".34";
+
+    return (
+        // Warm contact shadow on wooden plank
+        `<ellipse cx="0" cy="0" rx="19" ry="2.8" fill="#1c0d06" fill-opacity="${n(shadowOp)}"/>` +
+        // Curled resting tail tucked around the right flank
+        `<path d="M12 -4C21 -4 23 -12 17 -14.5" fill="none" stroke="${furTail}" stroke-width="4.5" stroke-linecap="round"/>` +
+        `<circle cx="17" cy="-14.5" r="2" fill="${furLight}"/>` +
+        // Smooth loafing cat body + rounded cat ears
+        `<path d="M-15.5 -2.5C-16.5 -10.5 -14 -18 -11 -21.5L-11.8 -28.5C-11.8 -29.8 -9.5 -30.2 -8.2 -28.6L-4.2 -23.4C-1.5 -24.2 1.5 -24.2 4.2 -23.4L8.2 -28.6C9.5 -30.2 11.8 -29.8 11.8 -28.5L11 -21.5C14 -18 16.5 -10.5 15.5 -2.5C15 -0.6 10 0 0 0C-10 0 -15 -0.6 -15.5 -2.5Z" fill="${fur}"/>` +
+        // Soft blush inner ears
+        `<path d="M-10.2 -26.4L-9.6 -22.2L-6.2 -23.2Z" fill="${BLUSH}" fill-opacity=".82"/>` +
+        `<path d="M10.2 -26.4L9.6 -22.2L6.2 -23.2Z" fill="${BLUSH}" fill-opacity=".82"/>` +
+        // Tucked little loaf paws
+        `<ellipse cx="-6" cy="-1.2" rx="3.4" ry="1.8" fill="${furLight}"/>` +
+        `<ellipse cx="6" cy="-1.2" rx="3.4" ry="1.8" fill="${furLight}"/>` +
+        // Cheek blush
+        `<ellipse cx="-9" cy="-11.5" rx="2.8" ry="1.5" fill="${BLUSH}" fill-opacity=".62"/>` +
+        `<ellipse cx="9" cy="-11.5" rx="2.8" ry="1.5" fill="${BLUSH}" fill-opacity=".62"/>` +
+        // Peaceful closed crescent eyes + plush pink nose + tiny :3 mouth
+        `<path d="M-7.8 -14.8Q-5.4 -12.6 -3 -14.8" fill="none" stroke="${EYE}" stroke-width="1.55" stroke-linecap="round"/>` +
+        `<path d="M3 -14.8Q5.4 -12.6 7.8 -14.8" fill="none" stroke="${EYE}" stroke-width="1.55" stroke-linecap="round"/>` +
+        `<path d="M-1.5 -12Q0 -12.8 1.5 -12Q0.7 -10.4 0 -10.4Q-0.7 -10.4 -1.5 -12Z" fill="${BLUSH_DEEP}"/>` +
+        `<path d="M-2.2 -9.4Q0 -8 2.2 -9.4" fill="none" stroke="${EYE}" stroke-opacity=".7" stroke-width="1.25" stroke-linecap="round"/>` +
+        // Whiskers
+        `<path d="M-12 -12.5L-17 -13.2M-11.8 -10.2L-16.5 -9.5M12 -12.5L17 -13.2M11.8 -10.2L16.5 -9.5" fill="none" stroke="${whiskerCol}" stroke-opacity="${whiskerOp}" stroke-width="1.15" stroke-linecap="round"/>` +
+        // Tiny drifting sleepy z's
+        `<text x="14.5" y="-26.5" font-size="8.5" font-weight="650" fill="${t.muted}" fill-opacity=".75">z</text>` +
+        `<text x="20" y="-33" font-size="6.8" font-weight="650" fill="${t.muted}" fill-opacity=".5">z</text>`
+    );
+}
+
 export function buildStampShelfSvg(state: PlaygroundState, theme: MochiThemeName): string {
     const w = CARD_W;
-    const h = 184;
+    const singleTier = state.stamps.length <= 5;
+    const h = singleTier ? 126 : 184;
+    const slotCount = singleTier ? 6 : SHELF_VISIBLE_MAX;
     const p = "sh-";
     const t = MOCHI_THEMES[theme];
-    const visible = state.stamps.slice(0, SHELF_VISIBLE_MAX);
+    const visible = state.stamps.slice(0, slotCount);
 
     const plankFill = theme === "dark" ? "#2e2a28" : "#dfd4c3";
     const plankTop = theme === "dark" ? "#3b3532" : "#ece4d6";
@@ -416,11 +462,14 @@ export function buildStampShelfSvg(state: PlaygroundState, theme: MochiThemeName
         `<rect x="26" y="${y + 0.8}" width="${w - 52}" height="2" rx="1" fill="${plankTop}" fill-opacity=".65"/>`;
 
     const colCenters = [89, 219, 349, 479, 609, 739];
-    const rowBaseY = [82, 158];
-    const labelY = [101, 176];
+    const plankYs = singleTier ? [92] : [81, 157];
+    const rowBaseY = singleTier ? [93] : [82, 158];
+    const labelY = singleTier ? [113] : [101, 176];
 
+    const hasEmptyRightmost = visible.length < slotCount;
     const slots: string[] = [];
-    for (let idx = 0; idx < SHELF_VISIBLE_MAX; idx++) {
+
+    for (let idx = 0; idx < slotCount; idx++) {
         const row = idx < 6 ? 0 : 1;
         const col = idx % 6;
         const cx = colCenters[col];
@@ -434,17 +483,24 @@ export function buildStampShelfSvg(state: PlaygroundState, theme: MochiThemeName
                 `<g transform="translate(${cx} ${by})">${stampSprite(stamp.prop, theme)}</g>` +
                     `<text x="${cx}" y="${ly}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${t.ink}" fill-opacity=".82">${escXml(handle)}</text>`,
             );
-        } else {
+        } else if (hasEmptyRightmost && idx === slotCount - 1) {
             slots.push(
-                `<rect x="${cx - 21}" y="${by - 36}" width="42" height="32" rx="8" fill="${t.surface}" fill-opacity=".45" stroke="${t.border}" stroke-dasharray="3 3" stroke-width="1"/>` +
-                    `<circle cx="${cx}" cy="${by - 20}" r="2" fill="${t.muted}" fill-opacity=".35"/>` +
-                    `<text x="${cx}" y="${ly}" text-anchor="middle" font-size="10" fill="${t.muted}" fill-opacity=".45">open spot</text>`,
+                `<g transform="translate(${cx} ${by})">${shelfMiniNeko(theme, t)}</g>` +
+                    `<text x="${cx}" y="${ly}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${t.muted}" fill-opacity=".85">leave a trinket!</text>`,
+            );
+        } else {
+            // Soft, airy placeholder cue instead of heavy dashed wireframe boxes
+            slots.push(
+                `<circle cx="${cx}" cy="${by - 15}" r="2.2" fill="${t.muted}" fill-opacity=".28"/>` +
+                    `<rect x="${cx - 14}" y="${by - 2.2}" width="28" height="2" rx="1" fill="${t.border}" fill-opacity=".8"/>`,
             );
         }
     }
 
     const total = state.stamps.length;
-    const countLabel = `${total} souvenir${total === 1 ? "" : "s"} · newest ${SHELF_VISIBLE_MAX} on shelf`;
+    const countLabel = singleTier
+        ? `${total} souvenir${total === 1 ? "" : "s"} · expands as visitors arrive`
+        : `${total} souvenir${total === 1 ? "" : "s"} · newest ${SHELF_VISIBLE_MAX} on shelf`;
     const ariaLabel = `Neko's visitor souvenir shelf displaying ${visible.length} of ${total} visitor stamps.`;
 
     return [
@@ -458,10 +514,9 @@ export function buildStampShelfSvg(state: PlaygroundState, theme: MochiThemeName
         // Header
         `<text x="26" y="23" font-size="12.5" font-weight="650" fill="${t.ink}">neko's visitor shelf</text>`,
         `<text x="${w - 26}" y="23" text-anchor="end" font-size="11" fill="${t.muted}" style="font-variant-numeric:tabular-nums">${escXml(countLabel)}</text>`,
-        // 2 studio shelf planks
-        shelfPlank(81),
-        shelfPlank(157),
-        // 12 stamp slots
+        // Studio shelf plank(s)
+        plankYs.map(shelfPlank).join(""),
+        // Stamp slots
         slots.join(""),
         cardGrain(w, h, p),
         `</svg>`,

@@ -12,7 +12,7 @@ import {
     type MochiThemeName, type MochiTheme, type MochiMood,
 } from "./mochiTheme.ts";
 import {
-    nekoBodyPath, nekoInnerEars, nekoTail, nekoPaws, nekoFace,
+    nekoBodyPath, nekoInnerEar, nekoInnerEars, nekoTwitchEar, nekoForeheadTuft, nekoTail, nekoPaws, nekoFace,
     accPencil, accScarf, accHat, propMatcha, propYarn, propPetHearts,
     type NekoHeadItem, type NekoItem,
 } from "./mochiNeko.ts";
@@ -45,6 +45,7 @@ export interface MochiHeroOptions {
     visitorHat?: NekoHeadItem | null;
     visitorProp?: "matcha" | "yarn" | "petted" | null;
     tzOffsetMinutes?: number;
+    now?: Date;
 }
 
 type EntranceKind = "write" | "bounce" | "drift" | "peek" | "sleep";
@@ -167,10 +168,10 @@ export function mochiSays(s: MochiState, override?: string | null): string | nul
     if (override) return override;
     const { count, when, mood } = s;
     if (mood === "napping") return null;
-    if (mood === "daydreaming") return "quiet. nice.";
-    if (mood === "curious") return `ooh. ${count} ${when}.`;
-    if (mood === "focused") return `${count} ${when}. shh.`;
-    return `${count} ${when}! wow wow.`;
+    if (mood === "daydreaming") return "loafing... nice.";
+    if (mood === "curious") return `mrrp? ${count} ${when}.`;
+    if (mood === "focused") return `${count} ${when}. *purr*`;
+    return `${count} ${when}! zoomies!`;
 }
 
 function chooseEntrance(s: MochiState): EntranceKind {
@@ -284,16 +285,47 @@ function buildEntrance(
     return { css, nameSvg, glassSvg };
 }
 
-function buildBubble(text: string | null, color: string): string {
+function buildBubble(text: string | null, color: string, mood: MochiMood): string {
     if (!text) return "";
     const w = Math.max(text.length * 7.6 + 30, 88);
     const x = CX - R * 0.98 - w;
     const y = CY - R - 34;
+    const pointer =
+        mood === "daydreaming"
+            ? `<circle cx="${n(x + w + 7)}" cy="${n(y + 26)}" r="4.2" fill="${color}"/>` +
+              `<circle cx="${n(x + w + 15)}" cy="${n(y + 33)}" r="2.6" fill="${color}"/>`
+            : `<path d="M${n(x + w - 12)} ${n(y + 28)}Q${n(x + w - 1)} ${n(y + 35)} ${n(x + w + 7)} ${n(y + 36)}Q${n(x + w)} ${n(y + 29)} ${n(x + w - 4)} ${n(y + 22)}Z" fill="${color}"/>`;
     return (
         `<g class="say" style="transform-origin:${n(x + w)}px ${n(y + 32)}px">` +
-        `<g filter="url(#scrap)"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="32" rx="16" fill="${color}"/></g>` +
+        `<g filter="url(#scrap)"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="32" rx="16" fill="${color}"/>${pointer}</g>` +
         `<text x="${n(x + w / 2)}" y="${n(y + 21)}" text-anchor="middle" font-size="15" font-weight="650" fill="${EYE}">${escXml(text)}</text></g>`
     );
+}
+
+function buildTimeOfDaySky(localHour: number, theme: MochiThemeName, t: MochiTheme): { wash: string; sky: string } {
+    // Late night (22..04): tiny twinkling cream stars + faint crescent moon in upper-right
+    if (localHour >= 22 || localHour <= 4) {
+        const starCol = theme === "dark" ? "#fff6e2" : "#9c9286";
+        const moonOp = theme === "dark" ? ".55" : ".38";
+        const starOp = theme === "dark" ? ".72" : ".48";
+        const star = (cx: number, cy: number, r: number, cls: string) =>
+            `<path class="twinkle ${cls}" d="M${n(cx)} ${n(cy - r)}Q${n(cx)} ${n(cy)} ${n(cx + r)} ${n(cy)}Q${n(cx)} ${n(cy)} ${n(cx)} ${n(cy + r)}Q${n(cx)} ${n(cy)} ${n(cx - r)} ${n(cy)}Q${n(cx)} ${n(cy)} ${n(cx)} ${n(cy - r)}Z" fill="${starCol}" opacity="${starOp}"/>`;
+        const moon =
+            `<path d="M796 24A9.5 9.5 0 1 0 806.5 36.8A7.6 7.6 0 1 1 796 24Z" fill="${starCol}" opacity="${moonOp}"/>`;
+        return {
+            wash: "",
+            sky: `<g class="night-sky">${moon}${star(776, 30, 3.2, "tw0")}${star(810, 48, 2.5, "tw1")}${star(762, 46, 2.1, "tw2")}</g>`,
+        };
+    }
+    // Golden hour (17..19): whisper-warm apricot ambient wash
+    if (localHour >= 17 && localHour <= 19) {
+        const op = theme === "dark" ? 0.1 : 0.2;
+        return {
+            wash: `<g filter="url(#wash3)" opacity="${n(op)}"><ellipse cx="785" cy="48" rx="145" ry="90" fill="${mix(paintColor("#f5a97f"), "#ffffff", t.tint)}"/></g>`,
+            sky: "",
+        };
+    }
+    return { wash: "", sky: "" };
 }
 
 function buildExtras(mood: MochiMood, t: MochiTheme): string {
@@ -428,8 +460,17 @@ export function buildMochiHeroSvg(
     if (opts.visitorProp) {
         items.add(opts.visitorProp);
     }
+
+    // Subtle owner-local time-of-day ambient warmth (morning auto-shows matcha if no visitor prop)
+    const now = opts.now ?? new Date();
+    const localHour = new Date(now.getTime() + (opts.tzOffsetMinutes ?? 0) * 60e3).getUTCHours();
+    if (localHour >= 6 && localHour <= 10 && !opts.visitorProp && !opts.forceItems) {
+        items.add("matcha");
+    }
+
     const head = HEAD_ITEMS.find((h) => items.has(h)) ?? null;
     const showPencil = items.has("pencil") && !head;
+    const useEarTwitch = state.mood !== "napping" && head !== "nightcap" && head !== "witch";
 
     const kind = chooseEntrance({ ...state, items: [...items] });
     const homeSec = ENTRANCES[kind][2];
@@ -445,6 +486,10 @@ export function buildMochiHeroSvg(
         `@keyframes blink{0%,41%,45%,88%,92%,96%,100%{transform:scaleY(1)}43%,90%,94%{transform:scaleY(.08)}}`,
         `.look{animation:look 11s infinite ease-in-out}`,
         `@keyframes look{0%,20%,52%,70%,94%,100%{transform:translate(0,0)}25%,47%{transform:translate(-5px,1.5px)}75%,89%{transform:translate(4px,-2px)}}`,
+        `.ear-twitch{animation:earTwitch 7.4s infinite ease-in-out}`,
+        `@keyframes earTwitch{0%,82%,100%{transform:rotate(0deg)}86%{transform:rotate(7deg)}89%{transform:rotate(-2.5deg)}92%{transform:rotate(4deg)}95%{transform:rotate(0deg)}}`,
+        `.twinkle{animation:twinkle 3.8s infinite ease-in-out}.tw1{animation-delay:-1.3s}.tw2{animation-delay:-2.5s}`,
+        `@keyframes twinkle{0%,100%{opacity:.35}50%{opacity:.9}}`,
         `.say{animation:say .55s ${n(homeSec)}s both cubic-bezier(.3,1.6,.5,1)}`,
         `@keyframes say{from{transform:scale(.5);opacity:0}}`,
         `.steam{opacity:0;animation:steam 3.6s infinite ease-out}.s1{animation-delay:-1.8s}`,
@@ -505,7 +550,7 @@ export function buildMochiHeroSvg(
     const nameSize = fitFontSize(displayName, 48, ROOM);
     const { css: arriveCss, nameSvg, glassSvg } = buildEntrance(kind, t, skin, displayName, nameSize, base);
 
-    const outline = nekoBodyPath();
+    const outline = nekoBodyPath(CX, CY, !useEarTwitch);
     const whiskerColor = theme === "dark" ? t.rim : EYE;
     const whiskerOpacity = theme === "dark" ? 0.48 : 0.38;
     const { clips: faceClips, markup: faceSvg } = nekoFace(
@@ -516,6 +561,7 @@ export function buildMochiHeroSvg(
         whiskerColor,
         whiskerOpacity,
     );
+    const ambient = buildTimeOfDaySky(localHour, theme, t);
 
     const statsParts = [
         ...(state.week > 0 ? [`${state.week} this week`] : []),
@@ -550,6 +596,8 @@ export function buildMochiHeroSvg(
         washEl("wash3", t.washes[2], 800, 20, 110, 80, thin(m.glow[1])),
         washEl("wash", t.washes[0], CX + 30, CY + 40, 170, 112, thin(m.skin)),
         washEl("wash2", t.washes[1], CX - 150, CY + 100, 120, 64, thin(m.glow[0])),
+        ambient.wash,
+        ambient.sky,
         `<rect width="${CARD_W}" height="${CARD_H}" fill="url(#edge)"/>`,
         `</g>`,
         nameSvg,
@@ -568,14 +616,14 @@ export function buildMochiHeroSvg(
         `<g class="hop"><g class="breathe">`,
         `<g filter="url(#paint)">${nekoTail(skin, state.mood)}</g>`,
         showPencil ? `<g filter="url(#cut)">${accPencil()}</g>` : "",
-        `<g filter="url(#paint)"><path d="${outline}" fill="url(#skin)"/>${edgeRim("far", 18)}${edgeRim("lit", 20)}${nekoInnerEars(skin)}${nekoPaws(skin)}</g>`,
+        `<g filter="url(#paint)"><path d="${outline}" fill="url(#skin)"/>${edgeRim("far", 18)}${edgeRim("lit", 20)}${useEarTwitch ? nekoInnerEar(skin, -1) + nekoTwitchEar(skin) : nekoInnerEars(skin)}${!head ? nekoForeheadTuft(skin) : ""}${nekoPaws(skin)}</g>`,
         faceSvg,
         `<g filter="url(#cut)">${items.has("scarf") ? accScarf() : ""}${head ? accHat(head) : ""}</g>`,
         `</g></g>`,
         buildExtras(state.mood, t),
         items.has("petted") ? propPetHearts() : "",
         `</g>`,
-        buildBubble(mochiSays(state, opts.bubbleOverride), mix(skin, "#fff3dc", 0.25)),
+        buildBubble(mochiSays(state, opts.bubbleOverride), mix(skin, "#fff3dc", 0.25), state.mood),
         `<rect width="${CARD_W}" height="${CARD_H}" rx="14" filter="url(#grain)"/>`,
         `</svg>`,
     ].join("");

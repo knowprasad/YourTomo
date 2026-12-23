@@ -36,8 +36,8 @@ export const MOCHI_THEMES: Record<MochiThemeName, MochiTheme> = {
         muted: "#76726d",
         rim: "#6e655f",
         shadow: 0.2,
-        grain: [0.45, 0.3],
-        sheet: 0.55,
+        grain: [0.32, 0.22],
+        sheet: 0.42,
         washes: [0.38, 0.28, 0.26],
         tint: 0.3,
         edge: 0.03,
@@ -272,7 +272,7 @@ export function mochiHeroPaints(t: MochiTheme, skin: string, bodyOutline: string
         `<filter id="soften" ${him}><feGaussianBlur stdDeviation="3.2"/></filter>`,
         `<filter id="blushBlur" ${him}><feGaussianBlur stdDeviation="1.6"/></filter>`,
         `<filter id="floor" filterUnits="userSpaceOnUse" x="${n(CX - R - 40)}" y="${n(GROUND - 30)}" width="${n(2 * R + 80)}" height="60"><feGaussianBlur stdDeviation="4"/></filter>`,
-        `<radialGradient id="skin" cx=".66" cy=".3" r=".95" fx=".7" fy=".24">` +
+        `<radialGradient id="skin" gradientUnits="userSpaceOnUse" cx="${n(CX + 0.32 * R)}" cy="${n(CY - R - 21.5 + 0.3 * (2 * R + 21.5))}" r="${n(R * 2.1)}" fx="${n(CX + 0.4 * R)}" fy="${n(CY - R - 21.5 + 0.24 * (2 * R + 21.5))}">` +
             `<stop offset="0" stop-color="${shade(skin, 0.3)}"/>` +
             `<stop offset=".42" stop-color="${skin}"/>` +
             `<stop offset="1" stop-color="${mix(shade(skin, -0.2), "#4a3a6e", 0.28)}"/></radialGradient>`,

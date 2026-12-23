@@ -224,7 +224,15 @@ async function renderPreview(
             return svg;
         }
         case "isocat": {
-            let svg = buildIsoSvg(status.state, status.caption, calendar, theme, true, paletteTheme);
+            const isoMeta =
+                paletteTheme === "mochi"
+                    ? {
+                          mood: readMochiMood(calendar, weeklyKinds, { south: heroParams.south, forceMood: heroParams.mood, now }).mood,
+                          total: calendar ? calendar.total : undefined,
+                          streak: currentStreak(calendar?.days ?? null),
+                      }
+                    : undefined;
+            let svg = buildIsoSvg(status.state, status.caption, calendar, theme, true, paletteTheme, isoMeta);
             if (calendarDiag) svg = svg.replace("</svg>", `<!-- ${calendarDiag} --></svg>`);
             return svg;
         }
