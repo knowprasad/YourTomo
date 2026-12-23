@@ -5,6 +5,21 @@
 
 import * as sprites from "./sprites.ts";
 import type { Calendar } from "./graphApi.ts";
+import {
+    MOCHI_THEMES,
+    BLUSH,
+    BLUSH_DEEP,
+    BLUE,
+    GOLD,
+    TEAL,
+    VIOLET,
+    getHankenFontCss,
+    mochiPaperDefs,
+    n as fmtNum,
+    paintColor,
+} from "./mochiTheme.ts";
+
+export type IsoThemeName = "primer" | "mochi";
 
 const WIDTH = 894, HEIGHT = 344; // 344 = fits front-edge month labels for the latest weeks (max y = 336)
 const HX = 8, HY = 4;           // iso half-extents (2:1 projection)
@@ -54,13 +69,13 @@ function height(count: number): number {
 function groundX(w: number, d: number): number { return OX + (w - d) * HX; }
 function groundY(w: number, d: number): number { return OY + (w + d) * HY; }
 
-function column(cx: number, ty: number, h: number, color: string, tip: string): string {
+function column(cx: number, ty: number, h: number, color: string, tip: string, leftShade = 0.62, rightShade = 0.42): string {
     const top = `${cx},${ty} ${cx + HX},${ty + HY} ${cx},${ty + 2 * HY} ${cx - HX},${ty + HY}`;
     const left = `${cx - HX},${ty + HY} ${cx},${ty + 2 * HY} ${cx},${ty + 2 * HY + h} ${cx - HX},${ty + HY + h}`;
     const right = `${cx + HX},${ty + HY} ${cx},${ty + 2 * HY} ${cx},${ty + 2 * HY + h} ${cx + HX},${ty + HY + h}`;
     return `<g><title>${esc(tip)}</title>` +
-        `<polygon points="${left}" fill="${shade(color, 0.62)}"/>` +
-        `<polygon points="${right}" fill="${shade(color, 0.42)}"/>` +
+        `<polygon points="${left}" fill="${shade(color, leftShade)}"/>` +
+        `<polygon points="${right}" fill="${shade(color, rightShade)}"/>` +
         `<polygon points="${top}" fill="${color}"/>` +
         `</g>`;
 }
@@ -124,15 +139,66 @@ function kitty(state: string, pal: any, colors: Record<string, string>, path: Ar
     return cat;
 }
 
-export function buildIsoSvg(state: string, caption: string, calendar: Calendar | null, palette = "dark", attribution = true): string {
-    const pal = { ...PALETTES[palette] };
-    if (state === "overheat") pal.body = "#ff7b72";
+const MOCHI_ISO_PALETTES: Record<"dark" | "light", any> = {
+    dark: {
+        bg: MOCHI_THEMES.dark.bg,
+        body: MOCHI_THEMES.dark.ink,
+        accent: paintColor(BLUE),
+        pink: BLUSH,
+        text: MOCHI_THEMES.dark.muted,
+        heart: BLUSH_DEEP,
+        lid: MOCHI_THEMES.dark.bg,
+        collar: paintColor(TEAL),
+        tag: GOLD,
+        cells: ["#222228", paintColor("#564f80"), paintColor("#3e948e"), paintColor("#db74a0"), paintColor("#9786ff")],
+        leftShade: 0.78,
+        rightShade: 0.6,
+    },
+    light: {
+        bg: MOCHI_THEMES.light.bg,
+        body: MOCHI_THEMES.light.ink,
+        accent: paintColor(VIOLET),
+        pink: BLUSH_DEEP,
+        text: MOCHI_THEMES.light.muted,
+        heart: BLUSH_DEEP,
+        lid: MOCHI_THEMES.light.bg,
+        collar: paintColor(TEAL),
+        tag: GOLD,
+        cells: ["#e6dfd5", paintColor("#c6b8f3"), paintColor("#58c0b8"), paintColor("#f28cb6"), paintColor("#8f7dff")],
+        leftShade: 0.86,
+        rightShade: 0.74,
+    },
+};
+
+export function buildIsoSvg(
+    state: string,
+    caption: string,
+    calendar: Calendar | null,
+    palette = "dark",
+    attribution = true,
+    themeName: IsoThemeName = "primer",
+): string {
+    const isMochi = themeName === "mochi";
+    const mode: "dark" | "light" = palette === "light" ? "light" : "dark";
+    const pal = isMochi ? { ...MOCHI_ISO_PALETTES[mode] } : { ...PALETTES[palette] };
+    if (state === "overheat") pal.body = isMochi ? paintColor("#e86f68") : "#ff7b72";
     const colors = { X: pal.body, p: pal.pink };
+    const t = MOCHI_THEMES[mode];
     const parts = [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="isometric contribution calendar cat: ${esc(state)}">`,
         `<title>isometric contribution calendar cat - ${esc(state)}</title>`,
-        `<rect width="${WIDTH}" height="${HEIGHT}" fill="${pal.bg}"/>`,
     ];
+    if (isMochi) {
+        parts.push(
+            `<style>${getHankenFontCss()}text{font-family:HG,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em}</style>`,
+            `<defs><clipPath id="iso-card"><rect width="${WIDTH}" height="${HEIGHT}" rx="14"/></clipPath>${mochiPaperDefs(t, WIDTH, HEIGHT, "iso-")}</defs>`,
+            `<g clip-path="url(#iso-card)">`,
+            `<rect width="${WIDTH}" height="${HEIGHT}" fill="${t.bg}"/>`,
+            `<rect width="${WIDTH}" height="${HEIGHT}" filter="url(#iso-sheet)" opacity="${fmtNum(t.sheet)}"/>`,
+        );
+    } else {
+        parts.push(`<rect width="${WIDTH}" height="${HEIGHT}" fill="${pal.bg}"/>`);
+    }
 
     // day grid indexed [week][day]; missing data renders as flat slabs
     const grid: Array<Array<{ date: string; count: number }>> = [];
@@ -149,12 +215,14 @@ export function buildIsoSvg(state: string, caption: string, calendar: Calendar |
     }
 
     // columns far-to-near
+    const ls = isMochi ? pal.leftShade : 0.62;
+    const rs = isMochi ? pal.rightShade : 0.42;
     for (let w = 0; w < WEEKS; w++) {
         for (let d = 0; d < DAYS; d++) {
             const cell = grid[w][d];
             const h = height(cell.count);
             const tip = cell.date ? `${cell.date}: ${cell.count} contributions` : "no data";
-            parts.push(column(groundX(w, d), groundY(w, d) - h, h, pal.cells[level(cell.count)], tip));
+            parts.push(column(groundX(w, d), groundY(w, d) - h, h, pal.cells[level(cell.count)], tip, ls, rs));
         }
     }
 
@@ -164,7 +232,11 @@ export function buildIsoSvg(state: string, caption: string, calendar: Calendar |
             const first = grid[w].find((c) => c.date && c.date.slice(8, 10) === "01");
             if (first) {
                 const m = MONTHS[parseInt(first.date.slice(5, 7), 10) - 1];
-                parts.push(`<text x="${groundX(w, 6) - 8}" y="${groundY(w, 6) + 2 * HY + FLAT_H + 16}" font-family="monospace" font-size="10" fill="${pal.text}">${m}</text>`);
+                if (isMochi) {
+                    parts.push(`<text x="${groundX(w, 6) - 8}" y="${groundY(w, 6) + 2 * HY + FLAT_H + 16}" font-size="10.5" font-weight="500" fill="${pal.text}">${m}</text>`);
+                } else {
+                    parts.push(`<text x="${groundX(w, 6) - 8}" y="${groundY(w, 6) + 2 * HY + FLAT_H + 16}" font-family="monospace" font-size="10" fill="${pal.text}">${m}</text>`);
+                }
             }
         }
     }
@@ -181,8 +253,15 @@ export function buildIsoSvg(state: string, caption: string, calendar: Calendar |
     let label = `state: ${state} - ${caption}`;
     label += total !== null ? ` · ${total} contributions this year` : " · graph data unavailable";
     label += " · regenerated every 6h";
-    if (attribution) label += " · github-pet by prsdx";
-    parts.push(`<text x="16" y="${HEIGHT - 10}" font-family="monospace" font-size="12" fill="${pal.text}">${esc(label)}</text>`);
+    if (attribution) label += isMochi ? " · YourTomo" : " · github-pet by prsdx";
+    if (isMochi) {
+        parts.push(`<text x="20" y="${HEIGHT - 13}" font-size="12" fill="${pal.text}">${esc(label)}</text>`);
+        parts.push(`<rect width="${WIDTH}" height="${HEIGHT}" rx="14" filter="url(#iso-grain)"/>`);
+        parts.push(`</g>`);
+        parts.push(`<rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${HEIGHT - 1}" rx="13.5" fill="none" stroke="${t.border}"/>`);
+    } else {
+        parts.push(`<text x="16" y="${HEIGHT - 10}" font-family="monospace" font-size="12" fill="${pal.text}">${esc(label)}</text>`);
+    }
     parts.push("</svg>");
     return parts.join("\n");
 }

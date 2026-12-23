@@ -9,6 +9,16 @@ on:
 permissions: {}
 
 jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Run unit tests
+        run: npm test
+
   smoke:
     runs-on: ubuntu-latest
     steps:
@@ -17,17 +27,21 @@ jobs:
         with:
           bun-version-file: .bun-version
       # tokenless on purpose: exercises the fallback path external contributors hit
-      - name: Generate without token
+      - name: Generate without token (Mochi + classic)
         run: bun generate.ts
         env:
           PET_USER: octocat
+          PET_STYLE: both
+          PET_THEME: mochi
+          PET_HERO_NAME: The Octocat
+          PET_HERO_ROLE: Mascot at GitHub
           PET_OUTPUT_DIR: /tmp/pet-test
       - name: Verify SVGs are well-formed and non-empty
         run: |
-          for f in pet pet-light graph graph-light isocat isocat-light langs langs-light pet-badge; do
+          for f in pet pet-light neko-hero neko-hero-light graph graph-light isocat isocat-light langs langs-light pet-badge; do
             file="/tmp/pet-test/$f.svg"
             test -s "$file" || { echo "missing: $file"; exit 1; }
             grep -q '<svg' "$file" || { echo "not an svg: $file"; exit 1; }
             grep -q '</svg>' "$file" || { echo "truncated svg: $file"; exit 1; }
           done
-          echo "all 9 SVGs OK"
+          echo "all 11 SVGs OK"

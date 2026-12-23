@@ -1,6 +1,6 @@
 name: YourTomo
-description: A pixel cat for your GitHub profile that reacts to your real activity, rendered as animated SVGs on a schedule.
-author: prsdx
+description: A pixel or Mochi-style vector cat for your GitHub profile that reacts to your real activity, rendered as animated SVGs on a schedule.
+author: knowprasad
 branding:
   icon: heart
   color: red
@@ -47,13 +47,45 @@ inputs:
     required: false
     default: dist
   attribution:
-    description: Append "github-pet by prsdx" to the SVG caption strip
+    description: Append YourTomo attribution to the SVG caption strip
     required: false
     default: "true"
   force-state:
     description: "Preview only: force a specific state (overheat, release, zoomies, sleeping, hibernating, sick, content, hungry, grumpy) instead of deciding from real data. Leave empty for normal behavior."
     required: false
     default: ""
+  style:
+    description: "Hero rendering mode: pixel (default), mochi (also emits neko-hero.svg & neko-hero-light.svg), or both"
+    required: false
+    default: "pixel"
+  theme:
+    description: "Visual palette for isocat and langs charts: primer (default) or mochi"
+    required: false
+    default: "primer"
+  hero-name:
+    description: "Display name shown on the Mochi-Neko hero card (defaults to display-name, profile name, or username)"
+    required: false
+    default: ""
+  hero-role:
+    description: "Optional subtitle/role line on the Mochi-Neko hero card"
+    required: false
+    default: ""
+  hero-fields:
+    description: "Optional muted third line on the Mochi-Neko hero card (e.g. focus areas)"
+    required: false
+    default: ""
+  south:
+    description: "Set to 'true' for Southern Hemisphere seasons on the Mochi-Neko wardrobe"
+    required: false
+    default: "false"
+  interaction-file:
+    description: "Optional path to a playground JSON state file so recent visitor care (hat, prop, speech bubble) reflects on neko-hero.svg"
+    required: false
+    default: ""
+  commit:
+    description: "Automatically git commit & push generated SVGs to the current branch ('true' by default; set 'false' if your workflow commits to another branch)"
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -61,7 +93,7 @@ runs:
     - name: Set up Bun
       uses: oven-sh/setup-bun@v2
       with:
-        bun-version-file: .bun-version
+        bun-version-file: ${{ github.action_path }}/.bun-version
 
     - name: Generate pet SVGs
       shell: bash
@@ -78,9 +110,17 @@ runs:
         PET_OUTPUT_DIR: ${{ github.workspace }}/${{ inputs.output-dir }}
         PET_ATTRIBUTION: ${{ inputs.attribution }}
         PET_FORCE_STATE: ${{ inputs.force-state }}
+        PET_STYLE: ${{ inputs.style }}
+        PET_THEME: ${{ inputs.theme }}
+        PET_HERO_NAME: ${{ inputs.hero-name }}
+        PET_HERO_ROLE: ${{ inputs.hero-role }}
+        PET_HERO_FIELDS: ${{ inputs.hero-fields }}
+        PET_SOUTH: ${{ inputs.south }}
+        PET_INTERACTION_FILE: ${{ inputs.interaction-file }}
       run: bun "${{ github.action_path }}/generate.ts"
 
     - name: Commit updated SVGs
+      if: inputs.commit == 'true'
       shell: bash
       run: |
         cd "${{ github.workspace }}"

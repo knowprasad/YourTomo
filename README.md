@@ -2,24 +2,21 @@
 
 # 🐱 YourTomo
 
-**A pixel cat that lives on your GitHub profile and reacts to what you actually do.**
+**A pixel or Mochi-style vector cat that lives on your GitHub profile and reacts to what you actually do.**
 
 No JavaScript. No hosting. No dependencies at runtime — a deterministic
-state machine, rendered to animated SVG by a GitHub Action that lives in
-*your* repo.
+TypeScript/Bun state machine, rendered to animated SVG by a GitHub Action
+that lives in *your* repo.
 
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-YourTomo-blue?logo=github)](https://github.com/marketplace/actions/yourtomo)
 [![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/prsdx/github-pet?style=flat)](https://github.com/prsdx/github-pet/stargazers)
-![Visitors](https://visitor-badge.laobi.icu/badge?page_id=prsdx.github-pet)
+[![Stars](https://img.shields.io/github/stars/knowprasad/YourTomo?style=flat)](https://github.com/knowprasad/YourTomo/stargazers)
 
-<img alt="YourTomo banner — the cat living its life" src="https://raw.githubusercontent.com/prsdx/github-pet/main/dist/pet.svg" width="100%">
+<img alt="YourTomo banner — the cat living its life" src="https://raw.githubusercontent.com/knowprasad/YourTomo/main/dist/pet.svg" width="100%">
 
 </div>
 
 ---
-
-
 
 ## Quick start (5 minutes)
 
@@ -45,15 +42,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: knowprasad/YourTomo@v1.3.0
+      - uses: knowprasad/YourTomo@main
         with:
           username: your-username        # change me
           timezone-offset-minutes: "330" # your UTC offset in minutes
 ```
 
 If you installed from an older guide, replace `uses: prsdx/github-pet@v1`
-with `uses: knowprasad/YourTomo@v1.3.0`. GitHub Actions does not follow
-repository redirects for action references.
+with `uses: knowprasad/YourTomo@main` (or the latest tagged release). GitHub
+Actions does not follow repository redirects for action references.
 
 **2.** Embed the cat in your `README.md`:
 
@@ -68,18 +65,59 @@ repository redirects for action references.
 **3.** Run it once manually (Actions → *My YourTomo cat* → Run workflow), or
 wait for the schedule. That's it — it keeps itself alive forever.
 
+## Mochi-Neko Hero Mode (Editorial Paper Craft)
+
+Want a warm, painterly vector hero card instead of (or alongside) the classic
+pixel banner? Set `style: mochi` (or `style: both`) and `theme: mochi`:
+
+```yaml
+      - uses: knowprasad/YourTomo@main
+        with:
+          username: your-username
+          style: mochi
+          theme: mochi
+          hero-name: "Your Name"
+          hero-role: "AI & Full-Stack Engineer"
+          hero-fields: "LLM systems · developer tools · open-source"
+          timezone-offset-minutes: "330"
+```
+
+This emits **`neko-hero.svg`** (dark soft charcoal `#131315`) and
+**`neko-hero-light.svg`** (warm paper `#f5f2ec`) with embedded **Hanken
+Grotesk** typography, watercolor washes, paper grain, swaying tail, and
+5 self-relative moods computed from your own 365-day contribution baseline:
+
+| Mood | Self-Relative Trigger | Entrance & Vibe |
+|---|---|---|
+| **Napping** | No commits for `>= 4` days | Curled tail, nightcap, floating `z`s |
+| **Daydreaming** | No commits for `2–3` days | Gentle drift, violet gouache wash, `"quiet. nice."` |
+| **Curious** | Light day (`< median`) | `1.5×` optical magnifying glass sweeps across your name |
+| **Focused** | Normal day (`>= median`) | Zigzag pen-writes your name with ink-stroke `<tspan>`s |
+| **Thrilled** | Big day (top `10%` of your year) | 4-hop squash-and-stretch bounce + pops, `"wow wow."` |
+
+Contextual accessories react automatically to your calendar & PRs (pencil,
+reading glasses on PR reviews, party hat on new repos, winter scarf, cool-month
+return beanie, Halloween witch hat) and optionally to a visitor playground JSON
+via `interaction-file` (crowns, headphones, steaming matcha, yarn ball, purr
+hearts). Setting `theme: mochi` also restyles **`isocat.svg`** and
+**`langs.svg`** into the matching warm paper / soft charcoal gouache palette.
+
+Live preview worker also supports `?type=hero` (or `?style=mochi`) and
+`?palette=mochi` for `isocat` and `langs`.
+
 ## What you get
 
 | | |
 |---|---|
-| **`pet.svg`** — Banner scene | <img src="https://raw.githubusercontent.com/prsdx/github-pet/main/dist/pet.svg" width="360"> |
-| **`isocat.svg`** — Isometric contribution city | <img src="https://raw.githubusercontent.com/prsdx/github-pet/main/dist/isocat.svg" width="360"> |
-| **`graph.svg`** — Flat contribution graph | <img src="https://raw.githubusercontent.com/prsdx/github-pet/main/dist/graph.svg" width="360"> |
-| **`langs.svg`** — Language share chart | <img src="https://raw.githubusercontent.com/prsdx/github-pet/main/dist/langs.svg" width="360"> |
-| **`pet-badge.svg`** — Mini status badge | <img src="https://raw.githubusercontent.com/prsdx/github-pet/main/dist/pet-badge.svg" width="200"> |
+| **`pet.svg`** — Classic pixel banner scene | <img src="https://raw.githubusercontent.com/knowprasad/YourTomo/main/dist/pet.svg" width="360"> |
+| **`neko-hero.svg`** — Mochi-Neko editorial hero card (`style: mochi` or `both`) | Warm paper / soft charcoal animated vector card (`830×260`) |
+| **`isocat.svg`** — Isometric contribution city | <img src="https://raw.githubusercontent.com/knowprasad/YourTomo/main/dist/isocat.svg" width="360"> |
+| **`graph.svg`** — Flat contribution graph | <img src="https://raw.githubusercontent.com/knowprasad/YourTomo/main/dist/graph.svg" width="360"> |
+| **`langs.svg`** — Language share chart | <img src="https://raw.githubusercontent.com/knowprasad/YourTomo/main/dist/langs.svg" width="360"> |
+| **`pet-badge.svg`** — Mini status badge | <img src="https://raw.githubusercontent.com/knowprasad/YourTomo/main/dist/pet-badge.svg" width="200"> |
 
-The banner cat eats, bats its yarn, sleeps in its box — greets visitors by
-time of day, points them around your profile, shows what you're currently
+The classic banner cat eats, bats its yarn, sleeps in its box — greets visitors
+by time of day, points them around your profile, shows what you're currently
 hacking on, keeps a streak campfire burning, celebrates your GitHub-iversary,
 and lives under a day/night sky. Every SVG also ships a `-light` variant for
 light-mode profiles.
@@ -88,7 +126,7 @@ Badge embed: `![pet](https://raw.githubusercontent.com/your-username/your-userna
 
 ## The cat is honest
 
-Every state maps to real data (first match wins):
+Every pixel-mode state maps to real data (first match wins):
 
 | State | Rule | Visual |
 |---|---|---|
@@ -128,8 +166,16 @@ milestones** rains confetti (via a tiny committed `state.json` memory).
 | `accent-color` | *(empty)* | `#rrggbb` brand color for the cat's accents |
 | `contact-line` | *(empty)* | Third guide bubble, e.g. your email. Empty skips it |
 | `output-dir` | `dist` | Where the SVGs are written |
-| `attribution` | `true` | Appends `YourTomo by prsdx` to the caption strip 💙 |
-| `force-state` | *(empty)* | Preview only: force one of the 9 states (`overheat`, `release`, `zoomies`, `sleeping`, `hibernating`, `sick`, `content`, `hungry`, `grumpy`) instead of deciding from real data - handy for screenshots |
+| `attribution` | `true` | Appends YourTomo attribution to the caption strip |
+| `force-state` | *(empty)* | Preview only: force one of the 9 pixel states (`overheat`, `release`, `zoomies`, `sleeping`, `hibernating`, `sick`, `content`, `hungry`, `grumpy`) |
+| `style` | `pixel` | `pixel`, `mochi` (also emits `neko-hero.svg` & `neko-hero-light.svg`), or `both` |
+| `theme` | `primer` | `primer` (default) or `mochi` (warm paper / soft charcoal gouache palette for `isocat` & `langs`) |
+| `hero-name` | *(auto)* | Display name on `neko-hero.svg` (falls back to `display-name`, profile name, or `username`) |
+| `hero-role` | *(empty)* | Optional subtitle/role line on `neko-hero.svg` |
+| `hero-fields` | *(empty)* | Optional muted third line on `neko-hero.svg` |
+| `south` | `false` | Set `"true"` for Southern Hemisphere seasons on the Mochi-Neko wardrobe |
+| `interaction-file` | *(empty)* | Optional JSON file path for reflecting recent visitor playground care on `neko-hero.svg` |
+| `commit` | `true` | Set `"false"` to skip automatic git commit/push (useful when pushing to a separate `output` branch) |
 
 ## FAQ
 
@@ -159,8 +205,7 @@ has no runtime dependencies; the preview worker has its own lockfile under
 ```bash
 nvm install
 nvm use
-npm ci
-make test
+npm test
 ```
 
 To render the SVGs locally, provide a username and an output directory. The
@@ -168,7 +213,7 @@ GitHub API calls are read-only; leave `GITHUB_TOKEN` unset to use the public
 rate limit.
 
 ```bash
-PET_USER=octocat PET_OUTPUT_DIR=dist node generate.ts
+PET_USER=knowprasad PET_STYLE=mochi PET_THEME=mochi PET_OUTPUT_DIR=dist node generate.ts
 ```
 
 To run the preview worker:
@@ -188,10 +233,18 @@ npm run deploy
 ```
 
 The same generator can be built and run in Docker with `docker build -t yourtomo .`
-and `docker run --rm -e PET_USER=octocat yourtomo`.
+and `docker run --rm -e PET_USER=knowprasad yourtomo`.
+
+## Credits & Licenses
+
+- **Mochi visual design system & watercolor/paper-craft inspiration:** adapted
+  from [sohamd22/mochi-github](https://github.com/sohamd22/mochi-github)
+  (MIT License, Copyright (c) 2026 Soham Daga).
+- **Typography:** [Hanken Grotesk](assets/OFL.txt) licensed under the SIL Open
+  Font License 1.1 (`assets/OFL.txt`).
 
 ---
 
-Zero runtime dependencies, TypeScript, built by hand — pixel grids, state
-machine and all. [Live on the author's profile](https://github.com/prsdx) ·
-MIT licensed.
+Zero runtime dependencies, TypeScript + Bun, built by hand — pixel grids,
+Mochi-Neko vector rig, state machine and all.
+[Live on the author's profile](https://github.com/knowprasad) · MIT licensed.

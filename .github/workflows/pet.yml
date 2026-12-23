@@ -21,10 +21,11 @@ jobs:
       - name: Generate SVGs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PET_USER: ${{ github.repository_owner }}
           PET_TZ_OFFSET_MINUTES: "330"
-          PET_WATCHED_REPOS: "github-pet,platewise-rag,blooddonation"
-          PET_NAME: "shubham"
-          PET_CAT_NAME: ""        # the cat awaits a name
+          PET_WATCHED_REPOS: "YourTomo,platewise-rag,blooddonation"
+          PET_NAME: "Shubham Prasad"
+          PET_CAT_NAME: "neko"
           PET_CONTACT: "prsdx.dev@gmail.com"
         run: bun generate.ts
 

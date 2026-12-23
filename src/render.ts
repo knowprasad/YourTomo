@@ -180,10 +180,11 @@ function welcome(pal: Pal, greeting: string): string[] {
     const dur = INTRO_S;
     const fade = "0;0;1;1;0;0";
     const kt = "0;0.07;0.14;0.85;0.96;1";
+    const w = Math.min(WIDTH - 120, Math.max(380, Math.ceil(greeting.length * 8.2 + 36)));
     const out: string[] = [
         `<g opacity="0"><animate attributeName="opacity" values="${fade}" keyTimes="${kt}" dur="${dur}s" repeatCount="1" fill="freeze"/>`,
     ];
-    out.push(`<rect x="60" y="12" width="380" height="46" rx="10" fill="${pal.ground}"/>`);
+    out.push(`<rect x="60" y="12" width="${w}" height="46" rx="10" fill="${pal.ground}"/>`);
     out.push(`<polygon points="110,58 130,58 118,74" fill="${pal.ground}"/>`);
     out.push(`<text x="76" y="31" font-family="monospace" font-size="13" fill="${pal.body}">${esc(greeting)}</text>`);
     out.push(`<text x="76" y="48" font-family="monospace" font-size="12" fill="${pal.text}">scroll down for projects + contact</text>`);

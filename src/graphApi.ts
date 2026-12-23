@@ -4,6 +4,7 @@
 
 export interface CalendarDay { date: string; count: number }
 export interface Calendar { total: number; days: CalendarDay[] }
+export interface WeeklyKinds { reviews: number; repos: number }
 
 const CALENDAR_QUERY = (user: string) => `{
   user(login: \"${user}\") {
@@ -12,6 +13,15 @@ const CALENDAR_QUERY = (user: string) => `{
         totalContributions
         weeks { contributionDays { date contributionCount } }
       }
+    }
+  }
+}`;
+
+const WEEKLY_KINDS_QUERY = (user: string, fromIso: string) => `{
+  user(login: \"${user}\") {
+    contributionsCollection(from: \"${fromIso}\") {
+      totalPullRequestReviewContributions
+      totalRepositoryContributions
     }
   }
 }`;
@@ -45,7 +55,7 @@ async function post(query: string, token: string): Promise<any | null> {
     return payload?.data ?? null;
 }
 
-export async function fetchCalendar(token: string | undefined, user = "prsdx"): Promise<Calendar | null> {
+export async function fetchCalendar(token: string | undefined, user = "knowprasad"): Promise<Calendar | null> {
     if (!token) { console.error("fetchCalendar: no token provided"); return null; }
     try {
         const data = await post(CALENDAR_QUERY(user), token);
@@ -62,7 +72,22 @@ export async function fetchCalendar(token: string | undefined, user = "prsdx"): 
     }
 }
 
-export async function fetchActivity(token: string | undefined, user = "prsdx"):
+export async function fetchWeeklyKinds(token: string | undefined, user = "knowprasad", now = new Date()): Promise<WeeklyKinds> {
+    if (!token) return { reviews: 0, repos: 0 };
+    try {
+        const since = new Date(now.getTime() - 7 * 24 * 3600e3).toISOString().replace(/\.\d{3}Z$/, "Z");
+        const data = await post(WEEKLY_KINDS_QUERY(user, since), token);
+        const cc = data?.user?.contributionsCollection;
+        return {
+            reviews: Number(cc?.totalPullRequestReviewContributions ?? 0),
+            repos: Number(cc?.totalRepositoryContributions ?? 0),
+        };
+    } catch {
+        return { reviews: 0, repos: 0 };
+    }
+}
+
+export async function fetchActivity(token: string | undefined, user = "knowprasad"):
     Promise<{ lastPush: Date | null; merged24h: number } | null> {
     if (!token) { console.error("fetchActivity: no token provided"); return null; }
     try {

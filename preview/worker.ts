@@ -9,19 +9,36 @@
 // the Action's own modules from ../src/ (framework-agnostic pure functions).
 
 import { fetchEvents, fetchRepos, fetchLanguages, fetchProfile, probeUsername, checkRateLimit } from "../src/githubApi.ts";
-import { fetchCalendar, fetchActivity } from "../src/graphApi.ts";
+import { fetchCalendar, fetchActivity, fetchWeeklyKinds } from "../src/graphApi.ts";
 import {
     decide, applyForceState, greetingFor, ownerHour, currentStreak,
     isBirthday, lastPushedRepo, isWeekend, season, weeklyDigest,
 } from "../src/state.ts";
 import { buildSvg, PALETTES, type SceneOpts } from "../src/render.ts";
 import { buildGraphSvg } from "../src/graphRender.ts";
-import { buildIsoSvg } from "../src/isoRender.ts";
-import { langsChart, type LangsNote } from "../src/charts.ts";
+import { buildIsoSvg, type IsoThemeName } from "../src/isoRender.ts";
+import { langsChart, type LangsNote, type ChartThemeName } from "../src/charts.ts";
+import { readMochiMood, buildMochiHeroSvg } from "../src/mochiHeroRender.ts";
+import type { MochiMood } from "../src/mochiTheme.ts";
+import type { NekoItem } from "../src/mochiNeko.ts";
 import { LANDING_HTML } from "./landing.ts";
 
 const CACHE_TTL_S = 300;
-type SvgType = "pet" | "isocat" | "graph" | "langs";
+type SvgType = "pet" | "hero" | "isocat" | "graph" | "langs";
+const VALID_MOODS = new Set<MochiMood>(["napping", "daydreaming", "curious", "focused", "thrilled"]);
+const VALID_ITEMS = new Set<NekoItem>([
+    "beanie", "nightcap", "party", "witch", "crown", "headphones",
+    "pencil", "glasses", "scarf", "matcha", "yarn", "petted",
+]);
+
+interface HeroParams {
+    mood: MochiMood | "";
+    name: string;
+    role: string;
+    fields: string;
+    south: boolean;
+    items: NekoItem[] | null;
+}
 
 interface Env {
     GITHUB_TOKEN?: string; // optional read-only secret, raises API rate limits
@@ -67,9 +84,33 @@ export default {
         }
         const theme = url.searchParams.get("theme") === "light" ? "light" : "dark";
         const force = (url.searchParams.get("state") ?? "").trim();
-        const svgType: SvgType = ((["pet", "isocat", "graph", "langs"] as string[]).includes(url.searchParams.get("type") ?? "")
-            ? url.searchParams.get("type")!
-            : "pet") as SvgType;
+        const rawType = (url.searchParams.get("type") ?? "").trim().toLowerCase();
+        const styleParam = (url.searchParams.get("style") ?? "").trim().toLowerCase();
+        const paletteTheme: IsoThemeName & ChartThemeName =
+            (url.searchParams.get("palette") ?? "").trim().toLowerCase() === "mochi" ? "mochi" : "primer";
+        const svgType: SvgType =
+            rawType === "hero" || ((rawType === "" || rawType === "pet") && styleParam === "mochi")
+                ? "hero"
+                : ((["pet", "isocat", "graph", "langs"] as string[]).includes(rawType)
+                    ? (rawType as SvgType)
+                    : "pet");
+
+        const rawMood = (url.searchParams.get("mood") ?? force).trim().toLowerCase() as MochiMood;
+        const rawItems = (url.searchParams.get("items") ?? "").trim();
+        const parsedItems = rawItems
+            ? rawItems
+                .split(",")
+                .map((s) => s.trim().toLowerCase() as NekoItem)
+                .filter((s) => VALID_ITEMS.has(s))
+            : [];
+        const heroParams: HeroParams = {
+            mood: VALID_MOODS.has(rawMood) ? rawMood : "",
+            name: (url.searchParams.get("name") ?? "").trim().slice(0, 60),
+            role: (url.searchParams.get("role") ?? "").trim().slice(0, 80),
+            fields: (url.searchParams.get("fields") ?? "").trim().slice(0, 100),
+            south: (url.searchParams.get("south") ?? "").trim().toLowerCase() === "true",
+            items: parsedItems.length ? parsedItems : null,
+        };
 
         // Edge cache keyed on the full URL (username+state+theme): repeat hits
         // never reach the GitHub API. Add a per-IP rate-limiting rule in the
@@ -84,7 +125,7 @@ export default {
 
         let svg: string;
         try {
-            svg = await renderPreview(username, force, theme, svgType, env.GITHUB_TOKEN);
+            svg = await renderPreview(username, force, theme, svgType, paletteTheme, heroParams, env.GITHUB_TOKEN);
         } catch (err) {
             console.error(`preview render error for ${username}`);
             return new Response("render failed\n", { status: 500 });
@@ -108,7 +149,15 @@ export default {
 // stay off), no CI/issue watchers (those need the owner's watched-repos
 // config), and the langs chart does extra API calls here (25 repo-fetches)
 // so it really benefits from the 5-minute edge cache + an optional token.
-async function renderPreview(username: string, force: string, theme: "dark" | "light", svgType: SvgType, workerToken?: string): Promise<string> {
+async function renderPreview(
+    username: string,
+    force: string,
+    theme: "dark" | "light",
+    svgType: SvgType,
+    paletteTheme: IsoThemeName & ChartThemeName,
+    heroParams: HeroParams,
+    workerToken?: string,
+): Promise<string> {
     const token = workerToken || process.env.GITHUB_TOKEN || process.env.PET_GITHUB_TOKEN;
     let calendarDiag = "";
     const now = new Date();
@@ -131,8 +180,17 @@ async function renderPreview(username: string, force: string, theme: "dark" | "l
     }
 
     let calendar = null, activity = null;
+    let weeklyKinds = { reviews: 0, repos: 0 };
     if (svgType !== "langs") {
-        [calendar, activity] = await Promise.all([fetchCalendar(token, username), fetchActivity(token, username)]);
+        if (svgType === "hero") {
+            [calendar, activity, weeklyKinds] = await Promise.all([
+                fetchCalendar(token, username),
+                fetchActivity(token, username),
+                fetchWeeklyKinds(token, username, now),
+            ]);
+        } else {
+            [calendar, activity] = await Promise.all([fetchCalendar(token, username), fetchActivity(token, username)]);
+        }
         if (!token) {
             calendarDiag = "no GITHUB_TOKEN configured on worker";
         } else if (!calendar) {
@@ -148,8 +206,25 @@ async function renderPreview(username: string, force: string, theme: "dark" | "l
     if (diagOverride && !force) status = { ...status, caption: diagOverride };
 
     switch (svgType) {
+        case "hero": {
+            const mochiState = readMochiMood(calendar, weeklyKinds, {
+                south: heroParams.south,
+                forceMood: heroParams.mood,
+                now,
+            });
+            let svg = buildMochiHeroSvg(mochiState, theme, {
+                name: heroParams.name || profile?.name || username,
+                role: heroParams.role,
+                fields: heroParams.fields,
+                south: heroParams.south,
+                forceMood: heroParams.mood,
+                forceItems: heroParams.items,
+            });
+            if (calendarDiag) svg = svg.replace("</svg>", `<!-- ${calendarDiag} --></svg>`);
+            return svg;
+        }
         case "isocat": {
-            let svg = buildIsoSvg(status.state, status.caption, calendar, theme, true);
+            let svg = buildIsoSvg(status.state, status.caption, calendar, theme, true, paletteTheme);
             if (calendarDiag) svg = svg.replace("</svg>", `<!-- ${calendarDiag} --></svg>`);
             return svg;
         }
@@ -169,7 +244,7 @@ async function renderPreview(username: string, force: string, theme: "dark" | "l
                 const quota = await checkRateLimit();
                 note = quota && quota.remaining <= 1 ? "limit" : "unavailable";
             }
-            return langsChart(langs, repos.length, theme === "light" ? PALETTES.light : PALETTES.dark, note);
+            return langsChart(langs, repos.length, theme === "light" ? PALETTES.light : PALETTES.dark, note, paletteTheme);
         }
         default: { // pet
             const streak = currentStreak(calendar?.days ?? null);
