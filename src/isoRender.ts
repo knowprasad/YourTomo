@@ -352,6 +352,21 @@ export function buildIsoSvg(
         if (attribution) footerParts.push("YourTomo");
         const label = footerParts.join(" · ");
 
+        const legendSquares = (pal.cells as string[])
+            .map((col: string, i: number) => {
+                const sx = WIDTH - 108 + i * 12;
+                const strokeAttr = i === 0 ? ` stroke="${t.border}" stroke-width="0.6"` : "";
+                return `<rect x="${sx}" y="21.5" width="8" height="8" rx="2.2" fill="${col}"${strokeAttr}/>`;
+            })
+            .join("");
+        parts.push(
+            `<g class="mochi-iso-legend" aria-hidden="true">` +
+                `<text x="${WIDTH - 114}" y="29" text-anchor="end" font-size="10.5" fill="${pal.text}" fill-opacity=".85">less</text>` +
+                legendSquares +
+                `<text x="${WIDTH - 46}" y="29" font-size="10.5" fill="${pal.text}" fill-opacity=".85">more</text>` +
+                `</g>`,
+        );
+
         parts.push(`<text x="20" y="${HEIGHT - 13}" font-size="12" fill="${pal.text}">${esc(label)}</text>`);
         parts.push(`<rect width="${WIDTH}" height="${HEIGHT}" rx="14" filter="url(#iso-grain)"/>`);
         parts.push(`</g>`);

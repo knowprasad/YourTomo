@@ -241,6 +241,8 @@ test("buildIsoSvg supports mochi theme in light and dark while preserving primer
   assert.ok(mochiDark.includes('rx="14"'));
   assert.ok(mochiDark.includes(MOCHI_THEMES.dark.muted));
   assert.ok(mochiDark.includes('class="mochi-iso-cat"'), "mochi isocat should render mini smooth vector Mochi-Neko");
+  assert.ok(mochiDark.includes('class="mochi-iso-legend"'), "mochi isocat should render top-right mood-palette legend");
+  assert.ok(mochiDark.includes(">less</text>") && mochiDark.includes(">more</text>"));
   assert.ok(mochiDark.includes("neko's year in commits · 781 contributions · 5-day streak · refreshed every 6h · YourTomo"));
   assert.ok(!mochiDark.includes("grumpy"), "mochi isocat must not contradict hero mood with pixel grumpy caption");
   assert.equal((mochiDark.match(/every 6h/g) ?? []).length, 1, "footer must not duplicate 'every 6h'");
